@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -7,46 +8,36 @@ import 'services/background_service.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // ============================================================
-  // ASK ONLY FOR BLUETOOTH / NEARBY DEVICES AT APP START
-  // ============================================================
-  // Do NOT ask for:
-  // - Location
-  // - SMS
-  // - Contacts
-  // - Notifications
-  //
-  // These permissions will be requested later when the user
-  // connects the ESP32 device.
-  // ============================================================
+  // Launch Flutter immediately.
+  runApp(const TraceHerApp());
 
-  await Permission.bluetoothScan.request();
-  await Permission.bluetoothConnect.request();
+  // Handle Bluetooth permissions and service startup
+  // independently of the Flutter application launch.
+  _initializeBackgroundService();
+}
 
-  // ============================================================
-  // START FOREGROUND BLE SERVICE
-  // ============================================================
+Future<void> _initializeBackgroundService() async {
+  try {
+    final scanStatus =
+    await Permission.bluetoothScan.request();
 
-  final bluetoothScanGranted =
-  await Permission.bluetoothScan.isGranted;
+    final connectStatus =
+    await Permission.bluetoothConnect.request();
 
-  final bluetoothConnectGranted =
-  await Permission.bluetoothConnect.isGranted;
+    if (scanStatus.isGranted && connectStatus.isGranted) {
+      await BackgroundService.start();
 
-  if (bluetoothScanGranted && bluetoothConnectGranted) {
-    await BackgroundService.start();
-  } else {
+      debugPrint('TraceHer: Background initialization completed');
+    } else {
+      debugPrint(
+        'TraceHer: Bluetooth permissions not granted.',
+      );
+    }
+  } catch (e) {
     debugPrint(
-      'TraceHer: Bluetooth permissions not granted. '
-          'Foreground BLE service was not started.',
+      'TraceHer: Background initialization error: $e',
     );
   }
-
-  // ============================================================
-  // START FLUTTER APPLICATION
-  // ============================================================
-
-  runApp(const TraceHerApp());
 }
 
 class TraceHerApp extends StatelessWidget {
